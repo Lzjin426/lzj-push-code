@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Pre-push gate: the local VERSION must be strictly ahead of the published one.
+"""Pre-push gate: the local VERSION must be strictly ahead of the published one,
+and the working-tree VERSION must already be part of the HEAD commit.
 
-Exit codes: 0 = VERSION_OK, safe to push; 1 = BUMP_REQUIRED; 2 = COULD_NOT_VERIFY.
-A missing remote VERSION (first release) counts as 0.
+Exit codes: 0 = VERSION_OK, safe to push; 1 = BUMP_REQUIRED or BUMP_NOT_COMMITTED;
+2 = COULD_NOT_VERIFY. A missing remote VERSION (first release) counts as 0.
 """
 
 from __future__ import annotations
@@ -43,12 +44,32 @@ def fetch_gh() -> str:
     return base64.b64decode(result.stdout.strip()).decode("utf-8").strip()
 
 
+def head_version() -> str:
+    result = subprocess.run(
+        ["git", "-C", str(VERSION_FILE.parent), "show", "HEAD:VERSION"],
+        capture_output=True,
+        text=True,
+        timeout=4,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or "git show failed")
+    return result.stdout.strip()
+
+
 def main() -> int:
     try:
         local = VERSION_FILE.read_text(encoding="utf-8").strip()
     except OSError:
         print("COULD_NOT_VERIFY missing-local-version")
         return 2
+    try:
+        head = head_version()
+    except Exception:
+        print("COULD_NOT_VERIFY head-version-unreadable")
+        return 2
+    if head != local:
+        print(f"BUMP_NOT_COMMITTED local={local} head={head}")
+        return 1
     remote = ""
     missing = 0
     for fetch in (fetch_raw, fetch_gh):
