@@ -14,7 +14,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-REPO = "Lzjin426/push-code"
+REPO = "Lzjin426/lzj-push-code"
 RAW_URL = f"https://raw.githubusercontent.com/{REPO}/main/VERSION"
 VERSION_FILE = Path(__file__).resolve().parent.parent / "VERSION"
 
